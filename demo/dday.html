@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:'Pixelify';font-weight:700;src:url(fonts/PixelifySans-700-normal.woff2) format('woff2')}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#a9b6c2}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#a9b6c2;font-family:'Pixelify',monospace}
+#c{position:absolute;left:0;top:0;width:1080px;height:1920px;display:block}
+.cap{position:absolute;left:500px;top:345px;transform:translate(-50%,-50%);white-space:nowrap;font:700 92px/1 'Pixelify',monospace;color:#fff;
+  text-shadow:7px 7px 0 #2f2a25,0 0 22px rgba(20,30,50,.22);letter-spacing:.01em;opacity:0}
+.cap span{display:inline-block;will-change:transform}
+#cap2{font-size:150px;text-shadow:10px 10px 0 #2f2a25,0 0 26px rgba(20,30,50,.25)}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="__DURATION__" data-fps="30" data-width="1080" data-height="1920">
+<canvas id="c" width="1080" height="1920"></canvas>
+<div class="cap" id="cap1"></div>
+<div class="cap" id="cap2"></div>
+<script type="module">
+import * as THREE from "three";
+
+const W = 1080, H = 1920, DUR = 4.0;
+// ------------------------------------------------------------ seeded random (init only)
+let seed = 23;
+const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, x) => a + (b - a) * x;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const easeIO = (x) => { x = clamp(x, 0, 1); return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; };
+const D2R = Math.PI / 180;
+// stateless hash + value noise (for terrain / clouds)
+function hash2(i, j, s) { let h = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul(s | 0, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function vnoise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+// ------------------------------------------------------------ renderer / scene
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+renderer.setSize(W, H, false); renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const SKY_TOP = new THREE.Color(0x7b8ea3), SKY_HOR = new THREE.Color(0xc4ccd3);
+scene.background = SKY_HOR.clone();
+scene.fog = new THREE.Fog(SKY_HOR.clone(), 70, 330);
+const camera = new THREE.PerspectiveCamera(45, W / H, 0.3, 1400);
+camera.setViewOffset(W, H, 40, -60, W, H);          // composition centre x≈500, a touch low
+
+const hemi = new THREE.HemisphereLight(0xe8eef4, 0x8a8a78, 2.0); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xf4f1ea, 1.05);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 120 });
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.5;
+sun.position.set(-22, 46, 30); sun.target.position.set(0, 2, -3);
+scene.add(sun, sun.target);
+
+// ------------------------------------------------------------ 16x16 procedural textures
+const C = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const pick = (arr, w) => { if (!w) return arr[Math.floor(rnd() * arr.length)]; let s = 0; for (const x of w) s += x; let r = rnd() * s; for (let i = 0; i < arr.length; i++) { r -= w[i]; if (r <= 0) return arr[i]; } return arr[arr.length - 1]; };
+const mul = (c, k) => [clamp(Math.round(c[0] * k), 0, 255), clamp(Math.round(c[1] * k), 0, 255), clamp(Math.round(c[2] * k), 0, 255)];
+function makeTex(draw, { mip = true, wrap = false } = {}) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+  const ctx = cv.getContext('2d'); const img = ctx.createImageData(16, 16);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const p = draw(x, y), k = (y * 16 + x) * 4;
+    img.data[k] = p[0]; img.data[k + 1] = p[1]; img.data[k + 2] = p[2]; img.data[k + 3] = p.length > 3 ? p[3] : 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter;
+  t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter; t.generateMipmaps = mip;
+  t.anisotropy = 8;
+  if (wrap) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+  return t;
+}
+const GREENS = ['#5c9b3b', '#65a443', '#6fad4b', '#558f37', '#79b655', '#4c8631'].map(C), GW = [3, 3, 2, 2, 1, 1];
+const DIRT = ['#866043', '#7a573c', '#96704d', '#6b4a31', '#8d6849', '#5f432c'].map(C);
+const noise = (base, k = .12) => () => mul(C(base), 1 - k + rnd() * 2 * k);
+const SAND = ['#d9c591', '#cfba82', '#e2cf9c', '#c7af77', '#d3be88'].map(C);
+const texSand = makeTex(() => rnd() < .03 ? C('#8c8579') : pick(SAND));
+const texGrassTop = makeTex(() => pick(GREENS, GW));
+const dripD = Array.from({ length: 16 }, () => 3 + (rnd() < .55 ? 1 : 0) + (rnd() < .22 ? 1 : 0));
+const texGrassSide = makeTex((x, y) => y < dripD[x] ? mul(pick(GREENS, GW), .92) : (rnd() < .05 ? C('#7d7a76') : pick(DIRT)));
+const texDirt = makeTex(() => rnd() < .04 ? C('#7d7a76') : pick(DIRT));
+function planks(pal, seam) {
+  const offs = [3 + Math.floor(rnd() * 4), 9 + Math.floor(rnd() * 4), 1 + Math.floor(rnd() * 4), 7 + Math.floor(rnd() * 5)];
+  const tone = Array.from({ length: 4 * 8 }, () => .9 + rnd() * .2);
+  return makeTex((x, y) => {
+    const b = Math.floor(y / 4);
+    if (y % 4 === 3) return mul(C(seam), .95 + rnd() * .1);
+    if (x === offs[b]) return mul(C(seam), 1.1);
+    return mul(pick(pal), tone[b * 8 + (x >> 1)] * (.95 + rnd() * .08));
+  });
+}
+const texHull = planks(['#6d7d84', '#66757c', '#75868d', '#5f6e75'].map(C), '#414b50');
+const texDeck = planks(['#9c7a4e', '#8f6f46', '#a68254', '#86683f'].map(C), '#5a4329');
+const texSteel = makeTex((x, y) => {
+  if ((x === 1 || x === 14) && y % 3 === 1) return C('#c9d0d3');
+  if (x === 0 || x === 15 || y === 0 || y === 15) return mul(C('#4f585c'), .9 + rnd() * .2);
+  if (y % 4 === 2 && x > 2 && x < 13) return C('#6f7a7f');
+  return mul(C('#8a959a'), .92 + rnd() * .14);
+});
+const texConcrete = makeTex((x, y) => (x === 7 && y > 3 && y < 11) || (y === 10 && x > 7 && x < 13) ? C('#6f6f6a') : mul(C('#9b9a93'), .9 + rnd() * .16));
+const texSlit = makeTex(noise('#1d1d1f', .15));
+const texOlive = makeTex(noise('#8f8658', .12));
+const texHelmet = makeTex(noise('#3a4622', .12));
+const texIron = makeTex(() => rnd() < .25 ? C('#6b4a33') : mul(C('#3b3a39'), .85 + rnd() * .3));
+const WATER = ['#46718c', '#3f6882', '#4c7995', '#3a6079', '#55839d'].map(C);
+const texWater = makeTex((x, y) => (y === 5 && x > 2 && x < 8) || (y === 12 && x > 9 && x < 14) ? C('#7ea6bb') : pick(WATER), { wrap: true });
+const tuftTex = makeTex(() => [0, 0, 0, 0]);
+{
+  const cv = tuftTex.image, ctx = cv.getContext('2d'), img = ctx.getImageData(0, 0, 16, 16);
+  for (let x = 0; x < 16; x++) {
+    if (rnd() < .3) continue;
+    const h = 4 + Math.floor(rnd() * 10);
+    for (let k = 0; k < h; k++) { const y = 15 - k, c = mul(pick(GREENS, GW), .8 + .3 * (k / h)), q = (y * 16 + x) * 4; img.data[q] = c[0]; img.data[q + 1] = c[1]; img.data[q + 2] = c[2]; img.data[q + 3] = 255; }
+  }
+  ctx.putImageData(img, 0, 0); tuftTex.needsUpdate = true;
+}
+const LEAF = ['#3c7b28', '#468b2f', '#306b21', '#295d1b', '#549a3b'].map(C);
+const barkTone = Array.from({ length: 16 }, () => pick(['#6a5032', '#5c4429', '#4d3820', '#76593a']));
+const texLogSide = makeTex((x) => mul(C(barkTone[x]), .85 + rnd() * .2));
+const texLeavesFar = makeTex(() => mul(pick(LEAF), .92));
+
+const lam = (map, o = {}) => new THREE.MeshLambertMaterial({ map, ...o });
+const mSand = lam(texSand), mGrassTop = lam(texGrassTop), mGrassSide = lam(texGrassSide), mDirt = lam(texDirt);
+const MAT_GRASS = [mGrassSide, mGrassSide, mGrassTop, mDirt, mGrassSide, mGrassSide];
+const MAT_SAND = mSand, MAT_DIRT = mDirt;
+const MAT_HULL = lam(texHull), MAT_DECK = lam(texDeck), MAT_STEEL = lam(texSteel), MAT_CONC = lam(texConcrete), MAT_SLIT = lam(texSlit);
+const MAT_TROOP = lam(texOlive), MAT_HELMET = lam(texHelmet), MAT_IRON = lam(texIron);
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v4 = new THREE.Vector3(), s4 = new THREE.Vector3(), e4 = new THREE.Euler();
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+function staticInst(geo, mat, list, { cast = true, receive = true } = {}) {
+  const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
+  list.forEach(([x, y, z, s = 1, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0], i) => { q4.setFromEuler(e4.set(rx, ry, rz)); im.setMatrixAt(i, m4.compose(v4.set(x, y, z), q4, s4.set(s * sx, s * sy, s * sz))); });
+  if (!list.length) im.setMatrixAt(0, ZERO);
+  im.castShadow = cast; im.receiveShadow = receive; scene.add(im); return im;
+}
+
+// ------------------------------------------------------------ sky dome
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { top: { value: SKY_TOP }, hor: { value: SKY_HOR } },
+  vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'uniform vec3 top; uniform vec3 hor; varying vec3 vP; void main(){ float h = normalize(vP).y; float k = smoothstep(-0.01, 0.55, h); gl_FragColor = vec4(mix(hor, top, pow(k, 0.75)), 1.0);\n#include <colorspace_fragment>\n}'
+}));
+sky.renderOrder = -10; scene.add(sky);
+
+// ------------------------------------------------------------ terrain: sea in front, beach, then a grassy bluff
+const Y0 = 0, WATER_Y = .74, SHORE = -6;
+const XR = 62, ZB = -42;
+const BUNK = { x0: 4, x1: 9, z0: -27, z1: -25 };
+function heightAt(i, j) {
+  if (j >= SHORE) return 0;
+  if (i >= BUNK.x0 - 2 && i <= BUNK.x1 + 2 && j >= BUNK.z0 - 2 && j <= BUNK.z1 + 2) return 8;
+  const d = (SHORE - j) + (vnoise(i * .17, j * .17, 3) - .5) * 3.2;
+  if (d < 9) return 1;
+  if (d < 12) return 2;
+  if (d < 20) return Math.min(8, 2 + Math.floor((d - 12) * .8));
+  return 8 + (vnoise(i * .2 + 9, j * .2, 5) > .68 ? 1 : 0);
+}
+const HT = new Map();
+const hAt = (i, j) => { const k = i * 1000 + j; if (!HT.has(k)) HT.set(k, (Math.abs(i) > XR || j < ZB) ? 8 : heightAt(i, j)); return HT.get(k); };
+const sandTop = [], grassTop = [], sandSide = [], dirtSide = [];
+for (let i = -XR; i <= XR; i++) for (let j = ZB; j < SHORE; j++) {
+  const h = hAt(i, j); if (h < 1) continue;
+  (h <= 2 ? sandTop : grassTop).push([i, h - .5, j]);
+  const mn = Math.min(hAt(i + 1, j), hAt(i - 1, j), hAt(i, j + 1), hAt(i, j - 1));
+  for (let k = h - 1; k >= 1; k--) if (mn < k) (k <= 2 ? sandSide : dirtSide).push([i, k - .5, j]);
+}
+staticInst(boxGeo, MAT_SAND, sandTop.concat(sandSide));
+staticInst(boxGeo, MAT_GRASS, grassTop);
+staticInst(boxGeo, MAT_DIRT, dirtSide);
+const seaTex = texWater.clone(); seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.repeat.set(1200, 600); seaTex.needsUpdate = true;
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 1200), lam(seaTex));
+sea.rotation.x = -Math.PI / 2; sea.position.set(0, WATER_Y, SHORE + .5 + 600); sea.receiveShadow = true; scene.add(sea);
+const landTex = texGrassTop.clone(); landTex.wrapS = landTex.wrapT = THREE.RepeatWrapping; landTex.repeat.set(2400, 1200); landTex.needsUpdate = true;
+const land = new THREE.Mesh(new THREE.PlaneGeometry(2400, 1200), lam(landTex));
+land.rotation.x = -Math.PI / 2; land.position.set(0, 8, ZB - .5 - 600); scene.add(land);
+// sand strip beside the terrain so the beach runs off both sides
+const strip = new THREE.Mesh(new THREE.PlaneGeometry(2400, -ZB), lam((() => { const t = texSand.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2400, -ZB); t.needsUpdate = true; return t; })()));
+strip.rotation.x = -Math.PI / 2; strip.position.set(0, .97, (SHORE + ZB) / 2 - .5); scene.add(strip);
+
+// ------------------------------------------------------------ hedgerow trees on the bluff top
+const trunks = [], leaves = [];
+function oak(x, z, base, h) {
+  for (let k = 0; k < h; k++) trunks.push([x, base + k + .5, z]);
+  const top = base + h;
+  for (let y = top - 2; y <= top; y++) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+    const r = Math.abs(a) + Math.abs(b); if (y === top && r > 1) continue; if (r === 4 && rnd() < .6) continue; if (a === 0 && b === 0 && y < top) continue;
+    leaves.push([x + a, y + .5, z + b]);
+  }
+}
+for (let n = 0; n < 26; n++) { const x = Math.round(-56 + rnd() * 112), z = Math.round(-33 - rnd() * 8); if (x > BUNK.x0 - 4 && x < BUNK.x1 + 4) continue; oak(x, z, hAt(x, z), 4 + Math.floor(rnd() * 3)); }
+for (let n = 0; n < 40; n++) { const x = Math.round(-140 + rnd() * 280), z = Math.round(-48 - rnd() * 120); oak(x, z, 8, 4 + Math.floor(rnd() * 3)); }
+staticInst(boxGeo, lam(texLogSide), trunks, { cast: false });
+staticInst(boxGeo, lam(texLeavesFar), leaves, { cast: false });
+
+// ------------------------------------------------------------ bunker on the bluff
+const conc = [], slit = [];
+for (let x = BUNK.x0; x <= BUNK.x1; x++) for (let z = BUNK.z0; z <= BUNK.z1; z++) for (let L = 0; L < 2; L++) {
+  if (L === 1 && z === BUNK.z1 && x > BUNK.x0 && x < BUNK.x1) { slit.push([x, 8 + L + .5, z + .02, 1, 0, 1, .55, 1]); conc.push([x, 8 + L + .86, z, 1, 0, 1, .28, 1]); continue; }
+  conc.push([x, 8 + L + .5, z]);
+}
+for (let x = BUNK.x0 - 1; x <= BUNK.x1 + 1; x++) for (let z = BUNK.z0 - 1; z <= BUNK.z1 + 1; z++) conc.push([x, 10.3, z, 1, 0, 1, .6, 1]);
+staticInst(boxGeo, MAT_CONC, conc);
+staticInst(boxGeo, MAT_SLIT, slit);
+
+// ------------------------------------------------------------ steel beach obstacles (three crossed beams)
+const beams = [];
+for (let n = 0; n < 22; n++) {
+  const x = -26 + rnd() * 52, z = SHORE - 1.6 - rnd() * 7.5;
+  if (Math.abs(x) < 3.2 && z > SHORE - 4) continue;
+  const yaw = rnd() * Math.PI, y = 1 + .52;
+  beams.push([x, y, z, 1, yaw, .16, 1.55, .16, 0, .9], [x, y, z, 1, yaw, .16, 1.55, .16, 0, -.9], [x, y, z, 1, yaw, .16, 1.55, .16, 1.05, 0]);
+}
+staticInst(boxGeo, MAT_IRON, beams);
+
+// ------------------------------------------------------------ grass tufts on the bluff
+const tufts = [];
+for (let i = -XR; i <= XR; i++) for (let j = ZB; j < SHORE; j++) {
+  if (hAt(i, j) < 3 || rnd() > .4) continue;
+  const x = i + (rnd() - .5) * .7, z = j + (rnd() - .5) * .7;
+  if (x > BUNK.x0 - 1.5 && x < BUNK.x1 + 1.5 && z > BUNK.z0 - 1.5 && z < BUNK.z1 + 1.5) continue;
+  tufts.push([x, hAt(i, j), z, .75 + rnd() * .45, rnd() * Math.PI]);
+}
+function crossGeo(sz) {
+  const g1 = new THREE.PlaneGeometry(sz, sz); g1.rotateY(Math.PI / 4); g1.translate(0, sz / 2, 0);
+  const g2 = new THREE.PlaneGeometry(sz, sz); g2.rotateY(-Math.PI / 4); g2.translate(0, sz / 2, 0);
+  const pos = [], uv = [], nor = [], idx = [];
+  [g1, g2].forEach((g, gi) => { const p = g.attributes.position.array, u = g.attributes.uv.array; for (let i = 0; i < p.length / 3; i++) { pos.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); uv.push(u[i * 2], u[i * 2 + 1]); nor.push(0, 1, 0); } g.index.array.forEach((x) => idx.push(x + gi * 4)); });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  return g;
+}
+staticInst(crossGeo(1), lam(tuftTex, { alphaTest: .35, side: THREE.DoubleSide }), tufts, { cast: false });
+
+// ------------------------------------------------------------ other landing craft already on the beach (static)
+const sHull = [], sSteel = [], sTroop = [], sHelm = [];
+function staticCraft(cx, cz) {
+  for (let x = -3; x <= 3; x++) for (let z = -4; z <= 6; z++) for (let L = 0; L < 3; L++) {
+    const edge = Math.abs(x) === 3 || z === 6 || z === -4;
+    if (L === 0 || (edge && !(z === -4 && Math.abs(x) <= 2))) sHull.push([cx + x, L + .5, cz + z]);
+  }
+  for (let x = -2; x <= 2; x++) for (let k = 0; k < 3; k++) sSteel.push([cx + x, 1.18, cz - 4.75 - k, 1, 0, 1, .4, 1]);
+  for (let n = 0; n < 6; n++) { const x = cx - 1.6 + (n % 4) * 1.05, z = cz + 2 + Math.floor(n / 4) * 1.2; sTroop.push([x, 1 + .85, z, 1, 0, .56, 1.7, .44]); sHelm.push([x, 1 + 1.87, z, 1, 0, .8, .34, .8]); }
+}
+staticCraft(-15, -1.5); staticCraft(-29, 0.5);
+staticInst(boxGeo, MAT_HULL, sHull); staticInst(boxGeo, MAT_STEEL, sSteel); staticInst(boxGeo, MAT_TROOP, sTroop); staticInst(boxGeo, MAT_HELMET, sHelm);
+
+// ------------------------------------------------------------ clouds: low overcast slabs
+const CLOUD = 7, CY = 50, cloudCells = [];
+for (let a = -82; a <= 82; a++) for (let b = -82; b <= 82; b++) {
+  const n = vnoise(a * .19, b * .19, 21) * .75 + hash2(a, b, 5) * .25;
+  if (n > .52) cloudCells.push([a * CLOUD, CY, b * CLOUD]);
+}
+const cloudGeo = new THREE.BoxGeometry(CLOUD, 3, CLOUD);
+{ const cols = []; const shade = [.86, .86, .92, .7, .88, .84]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) cols.push(shade[f], shade[f], shade[f]); cloudGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); }
+const clouds = new THREE.InstancedMesh(cloudGeo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), cloudCells.length);
+{
+  const base = new THREE.Color(0xd7dbdf), cc = new THREE.Color();
+  cloudCells.forEach(([x, y, z], i) => { clouds.setMatrixAt(i, m4.makeTranslation(x, y, z)); clouds.setColorAt(i, cc.copy(base).lerp(SKY_HOR, smooth(240, 560, Math.hypot(x, z)) * .8)); });
+}
+clouds.frustumCulled = false; scene.add(clouds);
+
+// ------------------------------------------------------------ the landing craft build list
+// local block coords: x (-3..3), L (layer, 0 = hull bottom), z (-4 = bow, 6 = stern; the bow faces the beach)
+const blocks = [];
+const add = (type, x, L, z, o = {}) => { const b = { type, x, L, z, T: 0, D: .2, h0: 2.4, sq: .22, spin: (rnd() - .5) * .9, size: [1, 1, 1], dy: 0, ...o }; blocks.push(b); return b; };
+const sched = (list, t0, t1) => list.forEach((b, i) => { b.T = t0 + (t1 - t0) * (list.length < 2 ? 0 : i / (list.length - 1)) + (rnd() - .5) * .01; });
+const ring = []; for (let x = -3; x <= 3; x++) for (let z = -4; z <= 6; z++) if (Math.abs(x) === 3 || z === -4 || z === 6) ring.push([x, z]);
+const byAngle = (a0) => ring.slice().sort((p, q) => (((Math.atan2(p[1] - 1, p[0]) - a0) % 6.2832 + 6.2832) % 6.2832) - (((Math.atan2(q[1] - 1, q[0]) - a0) % 6.2832 + 6.2832) % 6.2832));
+const RAMP = (x, z) => z === -4 && Math.abs(x) <= 2;
+// 0: hull bottom ring + wooden deck
+sched(byAngle(2.2).map(([x, z]) => add('hull', x, 0, z)), .10, .50);
+const deck = []; for (let z = 5; z >= -3; z--) for (let x = -2; x <= 2; x++) deck.push([x, z]);
+sched(deck.sort((p, q) => Math.hypot(p[0], p[1] - 1) - Math.hypot(q[0], q[1] - 1)).map(([x, z]) => add('deck', x, 0, z)), .40, .68);
+// 1-2: hull sides, open at the bow where the ramp goes
+[[1, .62, .98, 2.2], [2, .94, 1.30, 2.2 + 1.2]].forEach(([L, t0, t1, a0]) => sched(byAngle(a0).filter(([x, z]) => !RAMP(x, z)).map(([x, z]) => add('hull', x, L, z)), t0, t1));
+// coxswain's station at the stern
+sched([add('hull', 2, 3, 6), add('hull', 1, 3, 6), add('steel', 2, 3, 5, { size: [1, .5, 1] })], 1.28, 1.42);
+// 3: the steel ramp, standing up at the bow (built in its own hinged group)
+const rampBlocks = [];
+for (const L of [1, 2, 3]) { const row = []; for (let x = -2; x <= 2; x++) row.push(add('ramp', x, L - 1, .25, { size: [1, 1, .5], ramp: true })); sched(row, 1.22 + (L - 1) * .15, 1.36 + (L - 1) * .15); rampBlocks.push(...row); }
+// 4: troops fill the boat, front to back, helmets just over the gunwale
+const troops = [];
+for (let r = 0; r < 6; r++) for (let c = 0; c < 3; c++) {
+  const x = -1.5 + c * 1.5 + (rnd() - .5) * .1, z = -2.5 + r * 1.35;
+  const body = add('troop', x, 1, z, { size: [.56, 1.7, .44], h0: 3, sq: .12, spin: 0 });
+  const helm = add('helmet', x, 1, z, { size: [.8, .34, .8], dy: 1.7, h0: 3, sq: .12, spin: 0 });
+  troops.push([body, helm]);
+}
+troops.forEach(([b, h], i) => { b.T = 1.62 + .68 * i / (troops.length - 1) + (rnd() - .5) * .02; h.T = b.T + .015; });
+const T_SLAM = 2.70, T_FALL = 2.44;                    // the ramp starts to tip, then slams onto the sand
+const HINGE = new THREE.Vector3(0, Y0 + 1, -4.5), RAMP_END = -100 * D2R;
+
+const TYPES = { hull: MAT_HULL, deck: MAT_DECK, steel: MAT_STEEL, ramp: MAT_STEEL, troop: MAT_TROOP, helmet: MAT_HELMET };
+const rampG = new THREE.Group(); rampG.position.copy(HINGE); scene.add(rampG);
+const build = {};
+for (const [k, mat] of Object.entries(TYPES)) {
+  const list = blocks.filter((b) => b.type === k); list.forEach((b, i) => { b.i = i; });
+  const im = new THREE.InstancedMesh(boxGeo, mat, Math.max(1, list.length));
+  im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+  (k === 'ramp' ? rampG : scene).add(im);
+  build[k] = im;
+}
+function blockMatrix(b, t) {
+  const u = t - (b.T - b.D);
+  if (u < 0) return ZERO;
+  let yOff, sy, sxz, rot = 0;
+  if (t < b.T) { const p = u / b.D; yOff = b.h0 * (1 - p * p); const sc = .5 + .5 * p; sy = sxz = sc; rot = (1 - p) * (1 - p) * b.spin; }
+  else {
+    const v = t - b.T;
+    yOff = v < .16 ? (b.sq > .3 ? .06 : .2) * Math.sin(Math.PI * v / .16) : 0;
+    const sq = b.sq * Math.exp(-v * 15) * Math.cos(v * 36);
+    sy = 1 - sq; sxz = 1 + sq * .45;
+  }
+  const [kx, ky, kz] = b.size;
+  const baseY = (b.ramp ? 0 : Y0) + b.L + b.dy + yOff;
+  q4.setFromEuler(e4.set(rot * .4, rot, 0));
+  return m4.compose(v4.set(b.x, baseY + .5 * sy * ky, b.z), q4, s4.set(sxz * kx, sy * ky, sxz * kz));
+}
+function rampAngle(t) {
+  if (t < T_FALL) return 0;
+  if (t < T_SLAM) { const p = (t - T_FALL) / (T_SLAM - T_FALL); return RAMP_END * p * p; }
+  const v = t - T_SLAM;
+  return RAMP_END + 9 * D2R * Math.exp(-v * 7) * Math.abs(Math.sin(v * 17));
+}
+
+// ------------------------------------------------------------ splash where the ramp hits + drifting battle smoke
+const NDUST = 44, dust = [];
+for (let i = 0; i < NDUST; i++) dust.push({ x0: (rnd() - .5) * 5.4, dz: -.4 - rnd() * 1.6, up: 2.4 + rnd() * 3.4, s: .18 + rnd() * .2, life: .45 + rnd() * .4, spin: (rnd() - .5) * 8 });
+const dustMesh = new THREE.InstancedMesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), NDUST);
+{ const cc = new THREE.Color(); dust.forEach((d, i) => dustMesh.setColorAt(i, cc.set(pick(['#e8eef2', '#cfdde6', '#ffffff', '#d9c591', '#a9c3d3'])))); }
+dustMesh.frustumCulled = false; scene.add(dustMesh);
+const EMIT = [[-9, 1.2, -10], [7, 10.6, -24.5], [-21, 6, -21], [15, 1.2, -9.5], [-3, 9, -30]];
+const NPER = 9, SMOKE_LIFE = 2.6, smoke = [];
+EMIT.forEach((e, ei) => { for (let k = 0; k < NPER; k++) {
+  const m = new THREE.Mesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0x777777, transparent: true, opacity: 0, depthWrite: false }));
+  m.userData = { e, off: k * SMOKE_LIFE / NPER + ei * .37, ph: rnd() * 6.28, sz: .8 + rnd() * .5, rx: rnd() * 3, ry: rnd() * 3, big: ei === 1 ? 1.4 : 1 }; scene.add(m); smoke.push(m);
+} });
+const SMOKE_A = new THREE.Color(0x3f3f3f), SMOKE_B = new THREE.Color(0xaaaaaa);
+
+// ------------------------------------------------------------ captions
+const cap1 = document.getElementById('cap1'), cap2 = document.getElementById('cap2');
+const SPEC = __SPEC__;
+const CAP1 = SPEC.lines[0];
+cap2.textContent = SPEC.lines[1] || '';
+const letters = [];
+{ let n = 0; for (const ch of CAP1) { const s = document.createElement('span'); s.textContent = ch === ' ' ? '\u00a0' : ch; cap1.appendChild(s); letters.push({ el: s, t0: .30 + n * .03 }); if (ch !== ' ') n++; } }
+const step = (x, q) => Math.round(x / q) * q;
+
+// ------------------------------------------------------------ time
+function renderAt(t) {
+  t = clamp(t, 0, DUR);
+  for (const b of blocks) build[b.type].setMatrixAt(b.i, blockMatrix(b, t));
+  for (const k in build) build[k].instanceMatrix.needsUpdate = true;
+  rampG.rotation.x = rampAngle(t);
+
+  // gentle swell on the boat, and the sea texture drifting
+  seaTex.offset.set(t * .35, t * .2);
+
+  // splash along the ramp's edge as it lands
+  const ad = t - T_SLAM;
+  dust.forEach((d, i) => {
+    if (ad < 0 || ad > d.life) { dustMesh.setMatrixAt(i, ZERO); return; }
+    const y = 1.1 + d.up * ad - 9 * ad * ad, s = d.s * (1 - Math.pow(ad / d.life, 1.8));
+    q4.setFromEuler(e4.set(d.spin * ad, d.spin * ad * .7, 0));
+    dustMesh.setMatrixAt(i, m4.compose(v4.set(d.x0 * (1 + ad), Math.max(.9, y), -7.2 + d.dz * ad * 2), q4, s4.set(s, s, s)));
+  });
+  dustMesh.instanceMatrix.needsUpdate = true;
+
+  smoke.forEach((m) => {
+    const u = m.userData, a = (t + u.off) % SMOKE_LIFE, f = a / SMOKE_LIFE;
+    m.position.set(u.e[0] + 2.2 * a + .35 * Math.sin(u.ph + a * 2), u.e[1] + 2.4 * a, u.e[2] - .5 * a + .3 * Math.sin(u.ph * 1.3 + a * 1.7));
+    m.scale.setScalar(u.big * (u.sz + 1.4 * f));
+    m.rotation.set(u.rx + a * .5, u.ry + a * .4, 0);
+    m.material.opacity = .78 * smooth(0, .12, f) * (1 - smooth(.5, 1, f));
+    m.material.color.copy(SMOKE_A).lerp(SMOKE_B, f);
+  });
+
+  clouds.position.set(t * 1.7, 0, 0);
+
+  // camera: slow orbit + crane down + push, a jolt when the ramp lands
+  const p = easeIO(t / 3.75);
+  const az = lerp(72, 44, p) * D2R, el = lerp(38, 23, easeIO(t / 3.55)) * D2R, dist = lerp(52, 42, p);
+  const ty = lerp(Y0 + 2.0, Y0 + 3.6, smooth(0, 2.7, t));
+  const as = t - T_SLAM, shake = as > 0 ? Math.exp(-as * 13) * .22 : 0;
+  const sx = shake * Math.sin(as * 71), sy = shake * Math.cos(as * 83);
+  camera.position.set(dist * Math.cos(el) * Math.sin(az) + sx, ty + dist * Math.sin(el) + sy, dist * Math.cos(el) * Math.cos(az) - 2.4);
+  camera.lookAt(sx * .6, ty + sy * .6, -2.4);
+  camera.updateMatrixWorld();
+  sky.position.copy(camera.position);
+  renderer.render(scene, camera);
+
+  const out1 = 1 - smooth(2.58, 2.66, t);
+  cap1.style.opacity = out1;
+  cap1.style.transform = `translate(-50%,-50%) translateY(${(18 * smooth(2.58, 2.66, t)).toFixed(1)}px)`;
+  letters.forEach(({ el, t0 }) => {
+    const a = t - t0; let y, o = 1;
+    if (a < 0) { y = -70; o = 0; }
+    else if (a < .12) { const q = a / .12; y = -70 * (1 - q * q); }
+    else { const v = a - .12; y = v < .12 ? -14 * Math.sin(Math.PI * v / .12) : 0; }
+    el.style.opacity = o; el.style.transform = `translateY(${step(y, 6)}px)`;
+  });
+  const a2 = t - T_SLAM;
+  let s2 = 0;
+  if (a2 >= 0) s2 = a2 < .05 ? lerp(1.6, .86, a2 / .05) : a2 < .1 ? lerp(.86, 1.07, (a2 - .05) / .05) : a2 < .16 ? lerp(1.07, 1, (a2 - .1) / .06) : 1;
+  cap2.style.opacity = a2 >= 0 ? 1 : 0;
+  cap2.style.transform = `translate(-50%,-50%) scale(${(a2 >= 0 ? step(s2, .02) : 1.6).toFixed(2)})`;
+}
+window.addEventListener('hf-seek', (e) => renderAt(e.detail.time));
+renderAt(window.__hfThreeTime || 0);
+</script>
+</div>
+</body></html>
