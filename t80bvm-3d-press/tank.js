@@ -63,7 +63,7 @@ export function buildTank(seed = 1) {
   for (const s of [-1, 1]) {
     put('hull', box(6.7, .05, .62), [-.05, 1.25, s * 1.46]);
     // front fender flap: the dark rubber mudguard that curls down at the front corner
-    put('rubber', box(.75, .55, .62), [3.05, 1.02, s * 1.46], [0, 0, -.55]);
+    put('rubber', box(.06, .55, .62), [3.32, .98, s * 1.46], [0, 0, .45]);
   }
   // glacis ERA tiles (Relikt), on the sloped front plate
   const gl = Math.atan2(1.42 - .98, 3.48 - 2.30);
@@ -80,6 +80,8 @@ export function buildTank(seed = 1) {
   for (const s of [-1, 1]) put('lamp', cyl(.08, .08, .1, 12), [3.2, 1.2, s * 1.0], [0, 0, Math.PI / 2 - gl]);
   // rear: exhaust grille of the GTD-1250 turbine and a slat cage
   put('dark', box(.06, .45, 1.6), [-3.40, .95, 0]);
+  put('cover', cyl(.15, .15, 3.1, 14), [-3.25, 1.58, 0], [Math.PI / 2, 0, 0]);
+  for (const s of [-1, 1]) put('dark', box(.3, .3, .06), [-3.3, 1.55, s * 1.55]);
   for (let k = 0; k < 14; k++) put('steel', box(.04, .9, .03), [-3.62, .95, -1.6 + k * .245]);
   for (const y of [.55, 1.35]) put('steel', box(.05, .05, 3.3), [-3.62, y, 0]);
 
@@ -98,30 +100,39 @@ export function buildTank(seed = 1) {
   }
 
   // ---------------------------------------------------------------- turret
-  const tz = new THREE.Group(); tz.position.set(-.25, 1.42, 0); group.add(tz);
+  const tz = new THREE.Group(); tz.position.set(.1, 1.42, 0); group.add(tz);
   const tparts = {};
   const tput = (mat, geo, pos = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]) => {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot, 'YXZ')), new THREE.Vector3(...scl));
     (tparts[mat] ||= []).push(geo.clone().applyMatrix4(m).toNonIndexed());
   };
-  // body: an elongated, flattened dome (plan view polygon extruded, bevelled, tapered)
-  const plan = new THREE.Shape([[1.45, .45], [1.05, 1.32], [-.55, 1.5], [-1.45, 1.15], [-1.75, .55], [-1.75, -.55], [-1.45, -1.15], [-.55, -1.5], [1.05, -1.32], [1.45, -.45]].map(([x, z]) => new THREE.Vector2(x, z)));
-  const tb = new THREE.ExtrudeGeometry(plan, { depth: .5, bevelEnabled: true, bevelSize: .14, bevelThickness: .12, bevelSegments: 3, curveSegments: 4 });
-  tb.rotateX(-Math.PI / 2); tb.translate(0, .1, 0);   // extruded upwards: y .0 .. .72 with the bevels
-  { const p = tb.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 - .2 * THREE.MathUtils.clamp((y - .1) / .62, 0, 1) ** 1.5; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } tb.computeVertexNormals(); }
+  // body: a low, rounded dome (four-view drawing): a near-round plan, slightly longer at the front, strong taper
+  const plan = new THREE.Shape(Array.from({ length: 36 }, (_, i) => {
+    const a = i / 36 * Math.PI * 2, c = Math.cos(a);
+    const r = c > 0 ? 1.45 + .12 * c : 1.48 - .08 * c;
+    return new THREE.Vector2(Math.cos(a) * r * (c > 0 ? 1.0 : .95), Math.sin(a) * r * .98);
+  }));
+  const tb = new THREE.ExtrudeGeometry(plan, { depth: .42, bevelEnabled: true, bevelSize: .18, bevelThickness: .14, bevelSegments: 4, curveSegments: 4 });
+  tb.rotateX(-Math.PI / 2); tb.translate(0, .14, 0);   // y .0 .. .7 with the bevels
+  { const p = tb.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 - .3 * THREE.MathUtils.clamp((y - .05) / .65, 0, 1) ** 1.6; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } tb.computeVertexNormals(); }
   tput('hull', tb);
-  put('dark', cyl(1.5, 1.55, .12, 32), [-.25, 1.48, 0]);   // turret ring
-  // the big "horseshoe" ERA packs on the cheeks: two angled bricks each side, sloping forward
-  for (const s of [-1, 1]) {
-    tput('era', box(1.25, .42, .42), [1.05, .42, s * .82], [s * -.62, 0, -.12]);
-    tput('era', box(.9, .38, .36), [.35, .44, s * 1.32], [s * -.28, 0, -.1]);
-    // roof ERA tiles: a grid of flat plates either side of the gun, as in the photo
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) tput('era', box(.4, .07, .36), [.95 - i * .45, .78, s * (.48 + j * .4)], [0, 0, -.06]);
+  put('dark', cyl(1.5, 1.55, .12, 32), [.1, 1.48, 0]);   // turret ring
+  // Relikt "horseshoe": two rings of ERA tiles round the front arc of the turret (top view), sloping outward
+  for (let i = -5; i <= 5; i++) {
+    if (Math.abs(i) < 1) continue;                        // the gun's slot
+    const a = i * .27;                                    // about ±78°
+    for (const [rad, y, tilt, w] of [[1.42, .38, .62, .44], [1.06, .66, .18, .36]]) {
+      const x = Math.cos(a) * rad, z = Math.sin(a) * rad;
+      // rotation: face outwards (yaw), tilt down the dome slope
+      tput('era', box(.3, .09, w), [x, y, z], [0, -a, -tilt]);
+    }
   }
+  // a third, short row on the cheeks next to the mantlet
+  for (const s of [-1, 1]) tput('era', box(.5, .3, .32), [1.35, .36, s * .5], [0, -s * .25, -.35]);
   // mantlet with its canvas cover
-  tput('cover', new THREE.SphereGeometry(.42, 16, 10), [1.55, .45, 0], [0, 0, 0], [.9, .75, .85]);
+  tput('cover', new THREE.SphereGeometry(.42, 16, 10), [1.6, .42, 0], [0, 0, 0], [.9, .72, .8]);
   // gun: 125 mm, thermal sleeve sections, muzzle reference collar, white muzzle cap (photo)
-  const gun = new THREE.Group(); gun.position.set(1.55, .47, 0); gun.rotation.z = .035; tz.add(gun);
+  const gun = new THREE.Group(); gun.position.set(1.6, .44, 0); gun.rotation.z = .02; tz.add(gun);
   const gparts = {};
   const gput = (mat, geo, x, r, len) => { const g = geo(r, len).rotateZ(-Math.PI / 2).translate(x + len / 2, 0, 0); (gparts[mat] ||= []).push(g.toNonIndexed()); };
   gput('hull', (r, l) => cyl(r, r * .97, l, 18), 0, .19, 1.4);
@@ -131,25 +142,28 @@ export function buildTank(seed = 1) {
   gput('dark', (r, l) => cyl(r, r, l, 14), 4.95, .16, .1);
   gput('white', (r, l) => cyl(r, r, l, 18), 5.95, .15, .25);
   for (const [mat, gs] of Object.entries(gparts)) { const m = new THREE.Mesh(mergeGeometries(gs), M[mat]); m.castShadow = true; gun.add(m); }
-  // commander's sight: the tall box on the roof with a window, and a machine-gun mount
-  tput('hull', box(.62, .62, .55), [-.35, .98, .55]);
-  tput('glass', box(.05, .28, .4), [-.03, 1.08, .55]);
-  tput('hull', box(.66, .06, .6), [-.35, 1.3, .55]);
-  tput('steel', cyl(.03, .03, 1.1, 8), [.15, 1.02, .95], [0, 0, Math.PI / 2]);
-  tput('hull', cyl(.32, .34, .14, 18), [-.55, .74, .55]);
+  // commander's station (right rear of the roof): cupola, sight head, a remote machine gun on top
+  tput('hull', cyl(.4, .44, .16, 20), [-.35, .74, .55]);
+  tput('hull', box(.5, .42, .45), [-.3, 1.0, .55]);
+  tput('glass', box(.05, .2, .32), [-.04, 1.06, .55]);
+  tput('dark', box(.38, .14, .3), [-.32, 1.28, .55]);
+  tput('steel', cyl(.03, .03, 1.15, 8), [.2, 1.3, .55], [0, 0, Math.PI / 2]);
+  tput('dark', box(.3, .16, .14), [-.3, 1.3, .38]);       // ammunition box
   // gunner's sight (Sosna-U) box, front left of the roof
-  tput('hull', box(.42, .42, .42), [.55, .92, -.62]);
-  tput('glass', box(.05, .22, .3), [.77, .95, -.62]);
+  tput('hull', box(.4, .36, .38), [.45, .86, -.62]);
+  tput('glass', box(.05, .2, .28), [.66, .9, -.62]);
   // IR searchlight / laser warning lamps either side of the gun
-  for (const s of [-1, 1]) tput('lamp', cyl(.09, .09, .12, 12), [1.35, .72, s * .35], [0, 0, Math.PI / 2]);
+  for (const s of [-1, 1]) tput('lamp', cyl(.09, .09, .12, 12), [1.25, .74, s * .55], [0, 0, Math.PI / 2]);
   // smoke grenade launchers on the sides
-  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) tput('dark', cyl(.05, .05, .32, 8), [.1 - k * .18, .62, s * 1.48], [0, 0, Math.PI / 2 - .5]);
-  // antenna, snorkel tube, rear stowage cage
-  tput('steel', cyl(.012, .02, 2.6, 6), [-1.25, 2.0, .95]);
-  tput('hull', cyl(.14, .14, 1.6, 12), [-1.5, .5, -1.05], [0, .4, Math.PI / 2]);
-  for (let k = 0; k < 12; k++) tput('steel', box(.03, .45, .03), [-1.85, .45, -1.1 + k * .2]);
-  tput('steel', box(.03, .03, 2.3), [-1.85, .68, 0]);
-  tput('hull', box(.45, .3, 1.7), [-1.98, .38, 0]);       // stowage box
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) tput('dark', cyl(.05, .05, .32, 8), [-.2 - k * .18, .55, s * 1.4], [0, 0, Math.PI / 2 - .5]);
+  // antenna, snorkel tube, and the wide stowage basket round the turret rear
+  tput('steel', cyl(.012, .02, 2.6, 6), [-.9, 1.95, .95]);
+  tput('hull', cyl(.13, .13, 1.5, 12), [-1.1, .5, -1.25], [0, .55, Math.PI / 2]);
+  for (let k = 0; k <= 16; k++) { const a = Math.PI * .62 + k / 16 * Math.PI * .76, R = 1.78; tput('steel', box(.03, .42, .03), [Math.cos(a) * R, .42, Math.sin(a) * R]); }
+  for (const y of [.22, .62]) for (let k = 0; k < 16; k++) { const a0 = Math.PI * .62 + k / 16 * Math.PI * .76, a1 = a0 + Math.PI * .76 / 16, R = 1.78;
+    const x0 = Math.cos(a0) * R, z0 = Math.sin(a0) * R, x1 = Math.cos(a1) * R, z1 = Math.sin(a1) * R;
+    tput('steel', box(Math.hypot(x1 - x0, z1 - z0) + .02, .03, .03), [(x0 + x1) / 2, y, (z0 + z1) / 2], [0, -Math.atan2(z1 - z0, x1 - x0), 0]); }
+  tput('cover', box(.5, .28, 1.6), [-1.55, .36, 0]);     // tarpaulin roll in the basket
   for (const [mat, gs] of Object.entries(tparts)) { const m = new THREE.Mesh(mergeGeometries(gs), M[mat]); m.castShadow = m.receiveShadow = true; tz.add(m); }
 
   // ---------------------------------------------------------------- running gear: 6 road wheels, idler, sprocket, tracks

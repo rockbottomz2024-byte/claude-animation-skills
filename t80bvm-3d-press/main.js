@@ -302,7 +302,7 @@ function look(kind) {
   const tk = TANKS[0]; TANKS[1].group.visible = TANKS[2].group.visible = false;
   tk.group.position.set(0, groundH(0, 0), 0); tk.group.rotation.set(0, 0, 0); tk.update(0);
   PEOPLE.forEach(p => p.visible = false); NB.visible = false; dust.visible = false;
-  const views = { photo: [[13, 3.6, 6.5], [0.6, 1.0, 0], 30], side: [[0, 1.4, -16], [0.5, 1.2, 0], 30], top: [[0.5, 22, 0.01], [0.5, 0, 0], 30], rear: [[-12, 3.5, 6], [0, 1.2, 0], 30] };
+  const views = { photo: [[13, 3.6, 6.5], [0.6, 1.0, 0], 30], side: [[0, 1.4, -16], [0.5, 1.2, 0], 30], top: [[0.5, 24, 0.01], [0.5, 0, 0], 28], rear: [[-12, 3.5, 6], [0, 1.2, 0], 30], front: [[16, 1.6, 0.01], [0, 1.2, 0], 22] };
   const [p, l, f] = views[kind] || views.photo;
   camera.position.set(...p); camera.fov = f; camera.lookAt(...l); camera.updateProjectionMatrix();
   sun.target.position.set(0, 0, 0); sun.position.set(25, 40, -30);
