@@ -1,0 +1,21 @@
+T-80BVM press pass — 3D, 10 s (1920×1080, 24 fps)
+
+MODEL AND SCENE
+- The T-80BVM is modelled in code from primitives (tank.js), with the user's four-view drawing (side, top, front,
+  rear) as the reference: low rounded turret with a horseshoe of Relikt ERA tiles round its front arc, commander's
+  station with a remote machine gun at the right rear, wide stowage basket on the turret bustle, full-length side
+  skirts (ERA panels forward, slat armour aft), glacis ERA, rubber mudflaps, unditching log across the rear,
+  125 mm gun with a white muzzle cap. An approximation, not a dimensionally exact replica.
+- Ground, berms, tree line, rope line and photographers are procedural (main.js). No stock models or textures.
+- Renderer: three.js 0.170 (MIT); post: the Lemo-Opuscar core/three/post.js (AO, depth of field, bloom).
+
+REFERENCE IMAGES
+- Supplied by the user (a four-view drawing; earlier, a photo). Used only as modelling references; neither appears
+  in the film. Source and licence not stated, so they are kept out of the repository.
+
+SOUND
+- All procedural (numpy/scipy, the library's core/audio/sfx.py): turbine whine, jet roar, track clatter,
+  wind, crowd murmur, shutters. Levels, pan, Doppler and air absorption follow each tank's distance to the camera.
+
+FONTS (SIL Open Font License 1.1, licence texts in fonts/)
+- Barlow Condensed — The Barlow Project Authors; IBM Plex Mono — IBM
