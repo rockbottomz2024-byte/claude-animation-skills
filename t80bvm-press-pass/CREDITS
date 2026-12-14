@@ -1,0 +1,25 @@
+T-80BVM column, press pass — Satellite Briefing (Lemo-Opuscar style), 10 s
+
+IMAGERY (burned-in credit, bottom right, whole clip: "Contains modified Copernicus Sentinel data 2023")
+- Copernicus Sentinel-2A, Level-2A, scene S2A_37UCB_20230817_0_L2A (tile 37UCB, 17 Aug 2023, 3.2 % cloud),
+  true-colour TCI band, read from the public AWS Open Data bucket
+  https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/37/U/CB/2023/8/S2A_37UCB_20230817_0_L2A/TCI.tif
+  (accessed 2026-12-14). Copernicus Sentinel data are free and open under the Copernicus data licence, with attribution.
+- Modifications: reprojection from UTM 37N to lon/lat (two plates: region ±0.40°×±0.23°, detail ±0.06°×±0.034°
+  around 55.565 N, 36.816 E), grading to analyst grey, local contrast.
+
+MARKS
+- The column, the press line, the camera flashes and the vehicle count are an ILLUSTRATIVE TRACK drawn in code.
+  No vehicle or person is visible at 10 m/px; nothing on screen was observed on that date. The frame says so.
+- Road centreline traced on the 10 m plate (pixel ridge tracking).
+
+FONTS (SIL Open Font License 1.1, licence texts in fonts/)
+- Barlow Condensed — The Barlow Project Authors
+- IBM Plex Mono — IBM
+
+SOUND
+- All procedural (numpy/scipy, the library's core/audio/sfx.py): orbit hum, radio hiss, gas-turbine whine, track
+  clatter, shutters, telemetry pings, landing hit. No samples, no music, no voice.
+
+ENGINE
+- Lemo-Opuscar Satellite Briefing engine.js / overlay.js (MIT), copied into this folder.
