@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:'Poppins';font-weight:500;src:url(fonts/poppins-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Poppins';font-weight:600;src:url(fonts/poppins-latin-600-normal.woff2) format('woff2')}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#0d0930}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:#0d0930;font-family:'Poppins',sans-serif}
+svg{position:absolute;left:0;top:0}
+.cap{position:absolute;left:0;width:1080px;top:1560px;text-align:center;font:500 46px/1.2 'Poppins';color:#fff;letter-spacing:-.005em;
+  text-shadow:0 2px 14px rgba(10,5,40,.6);visibility:hidden}
+.tag{position:absolute;left:0;top:0;padding:8px 18px 10px;border-radius:12px;font:600 27px/1 'Poppins';color:#fff;white-space:nowrap;
+  transform-origin:50% 50%;visibility:hidden}
+#big{padding:14px 30px 16px;border-radius:16px;font-size:44px;background:#ff3d6e}
+.ctry{font:600 30px/1 'Poppins';letter-spacing:.32em;fill:#b9aaff;opacity:.55}
+</style></head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="__DURATION__" data-fps="30" data-width="1080" data-height="1920">
+<svg width="1080" height="1920" viewBox="0 0 1080 1920">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#140c3f"/><stop offset=".55" stop-color="#0c0830"/><stop offset="1" stop-color="#26103f"/>
+    </linearGradient>
+    <radialGradient id="haze" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#3a1f86" stop-opacity=".45"/><stop offset="1" stop-color="#3a1f86" stop-opacity="0"/></radialGradient>
+    <filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="soft" x="-.2" y="-.2" width="1.4" height="1.4"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#bg)"/>
+  <rect width="1080" height="1920" fill="url(#haze)"/>
+  <g id="stars"></g>
+  <g id="scene">
+    <g id="land"></g>
+    <g id="routes"></g>
+    <g id="ships"></g>
+    <g id="beaches"></g>
+  </g>
+</svg>
+<div class="tag" id="tZ" style="background:#8d7dff">Nearly 7,000 ships</div>
+<div class="tag" id="big"></div>
+<div class="cap" id="c1"></div>
+<div class="cap" id="c2"></div>
+<div class="cap" id="c3"></div>
+<script src="vendor/gsap.min.js"></script>
+<script>
+(function () {
+const SPEC = __SPEC__;
+const COAST = ["M1354,2460L-122,2460L-107,2451L-103,2451L-99,2453L-93,2454L-93,2457L-95,2458L-94,2460L-91,2460L-89,2458L-75,2450L-74,2446L-80,2445L-90,2444L-96,2442L-93,2433L-99,2429L-107,2428L-112,2424L-109,2413L-114,2405L-110,2401L-86,2400L-71,2396L-63,2396L-70,2394L-80,2396L-87,2396L-117,2384L-123,2383L-128,2384L-141,2388L-155,2388L-159,2389L-161,2392L-163,2392L-167,2388L-161,2387L-155,2383L-149,2376L-146,2368L-152,2374L-157,2375L-163,2374L-170,2376L-166,2377L-164,2378L-163,2380L-162,2384L-171,2384L-176,2383L-180,2380L-181,2394L-186,2397L-199,2393L-205,2393L-226,2400L-233,2401L-239,2400L-244,2398L-249,2393L-250,2390L-256,2378L-259,2375L-263,2373L-267,2372L-268,2368L-271,2366L-271,2362L-268,2360L-257,2360L-252,2372L-249,2372L-247,2369L-245,2368L-242,2369L-239,2372L-238,2368L-236,2359L-230,2367L-220,2370L-210,2369L-201,2364L-204,2359L-189,2337L-187,2326L-196,2314L-196,2318L-192,2322L-192,2326L-194,2329L-199,2330L-193,2334L-195,2337L-197,2339L-201,2339L-203,2336L-223,2323L-215,2324L-207,2327L-211,2320L-216,2317L-228,2314L-223,2318L-231,2322L-251,2324L-255,2329L-258,2336L-266,2339L-271,2341L-271,1677L-268,1683L-243,1705L-239,1723L-237,1728L-237,1731L-238,1734L-239,1737L-237,1741L-235,1743L-230,1745L-221,1752L-199,1764L-200,1769L-202,1773L-204,1777L-207,1780L-202,1780L-199,1782L-195,1786L-192,1790L-187,1795L-186,1789L-186,1780L-184,1776L-169,1777L-163,1774L-155,1765L-146,1751L-143,1747L-139,1744L-132,1741L-106,1724L-100,1718L-100,1714L-104,1714L-111,1710L-94,1705L-86,1706L-82,1714L-72,1710L-60,1702L-50,1692L-45,1681L-44,1688L-41,1692L-37,1694L-32,1693L-32,1698L-35,1700L-36,1703L-38,1707L-40,1710L-50,1722L-44,1728L-36,1723L-28,1714L-20,1710L-18,1713L-16,1727L-14,1730L-10,1733L-7,1738L-6,1745L-5,1751L-1,1748L2,1744L3,1738L3,1730L4,1739L7,1747L10,1750L16,1747L16,1743L11,1739L15,1732L20,1729L24,1729L29,1735L27,1731L25,1727L21,1718L39,1712L57,1710L58,1713L66,1728L67,1735L69,1741L72,1745L77,1747L75,1753L74,1755L84,1771L87,1779L85,1792L89,1788L101,1780L90,1772L92,1767L86,1756L85,1747L88,1747L89,1749L91,1751L96,1755L93,1748L89,1744L85,1743L81,1743L77,1739L70,1721L66,1714L68,1709L70,1704L75,1699L81,1698L82,1696L82,1691L83,1687L86,1685L101,1685L98,1681L138,1673L137,1675L137,1678L138,1681L141,1685L131,1701L131,1715L140,1726L156,1730L185,1731L215,1726L234,1715L236,1715L240,1714L271,1718L312,1709L326,1714L320,1704L312,1699L297,1698L295,1701L293,1702L292,1700L291,1696L290,1692L288,1690L275,1686L270,1683L268,1679L265,1665L250,1652L247,1638L247,1621L245,1607L240,1597L231,1595L231,1590L236,1588L241,1582L243,1575L246,1547L249,1541L252,1546L254,1539L255,1534L253,1530L248,1529L246,1525L251,1491L253,1482L258,1479L268,1483L268,1480L260,1476L252,1476L244,1480L241,1490L240,1492L237,1489L235,1483L233,1478L234,1463L235,1457L236,1451L231,1450L229,1445L229,1438L231,1431L234,1423L236,1419L244,1414L239,1410L236,1414L233,1404L230,1393L229,1381L228,1370L231,1365L238,1364L252,1368L252,1365L244,1362L234,1357L226,1357L223,1368L217,1361L210,1339L204,1332L207,1329L210,1327L199,1319L194,1312L191,1302L199,1302L199,1299L194,1286L191,1286L188,1297L181,1292L172,1283L164,1278L165,1274L167,1270L162,1271L157,1273L152,1274L148,1270L147,1262L149,1241L148,1233L147,1229L146,1225L140,1215L140,1212L139,1209L138,1204L134,1197L124,1185L122,1181L124,1173L135,1163L138,1157L140,1138L140,1128L137,1120L133,1113L131,1107L128,1103L115,1100L98,1093L102,1079L101,1070L102,1066L113,1064L116,1065L124,1071L129,1072L140,1071L143,1072L145,1075L147,1082L148,1085L154,1085L165,1088L190,1092L219,1102L226,1101L226,1106L227,1109L230,1110L233,1109L238,1103L243,1101L247,1102L255,1105L260,1106L266,1102L272,1097L282,1083L288,1079L306,1073L313,1072L359,1081L363,1083L364,1087L366,1097L375,1115L376,1126L366,1133L365,1138L364,1144L362,1146L354,1147L350,1148L348,1151L346,1165L351,1177L357,1188L363,1204L393,1242L396,1251L398,1264L397,1271L395,1275L393,1278L393,1280L394,1286L397,1286L401,1283L406,1282L410,1286L413,1290L417,1293L424,1291L424,1286L420,1281L423,1272L430,1265L436,1262L487,1265L533,1282L600,1286L616,1292L626,1292L640,1285L649,1287L666,1294L692,1294L699,1297L711,1305L730,1310L766,1332L776,1323L838,1308L851,1302L856,1299L867,1290L876,1287L879,1284L889,1270L914,1251L962,1240L1011,1229L1028,1220L1036,1213L1042,1204L1015,1221L983,1226L951,1222L923,1212L915,1212L908,1211L900,1209L892,1204L889,1198L887,1194L882,1191L881,1186L881,1179L882,1175L902,1138L918,1085L923,1078L943,1062L947,1062L951,1058L1001,1035L1005,1029L1054,1000L1067,996L1082,986L1113,975L1146,975L1305,923L1315,916L1324,913L1339,895L1354,883Z", "M1213,-60L1209,-53L1189,-36L1172,-25L1167,-22L1150,-17L1119,-22L1109,-21L1103,-21L1101,-21L1093,-13L1087,-11L1082,-11L1077,-10L1072,-5L1065,-11L1055,-10L1028,-3L1026,1L1025,7L1022,14L1017,20L1012,23L1006,25L1000,28L1025,24L1028,22L1030,18L1031,14L1033,12L1058,5L1120,14L1126,18L1131,26L1131,32L1127,35L1119,36L1105,33L1099,34L1087,45L1073,48L1066,53L1069,56L1072,60L1075,64L1078,65L1111,65L1127,69L1124,62L1122,54L1124,48L1133,49L1133,56L1137,67L1143,77L1147,81L1230,90L1277,76L1354,69L1354,229L1351,230L1340,238L1336,238L1327,238L1323,239L1319,243L1316,247L1313,250L1305,254L1280,254L1272,256L1264,261L1249,275L1229,303L1225,310L1226,326L1231,349L1217,354L1188,345L1162,336L1146,341L1109,378L1093,385L1009,402L995,409L988,414L985,421L984,423L971,431L956,452L942,452L934,451L917,444L912,443L899,444L895,442L888,435L881,433L865,431L858,429L784,403L772,401L761,407L747,401L698,419L631,419L568,440L564,438L561,436L558,434L554,435L552,440L555,452L553,458L546,462L537,459L502,437L499,433L501,427L506,423L517,419L517,415L513,412L506,405L501,402L499,404L495,407L492,406L496,398L492,396L488,394L476,392L466,392L464,392L456,394L451,404L448,419L443,430L432,431L425,423L428,412L435,402L438,394L431,390L406,392L401,394L414,405L417,409L417,420L416,427L411,431L406,431L399,428L393,425L390,421L387,415L375,409L366,401L353,396L348,394L341,386L333,376L291,353L284,349L284,353L288,355L295,359L300,360L309,371L339,405L343,413L342,420L333,423L308,425L302,427L305,429L308,431L308,435L290,438L280,442L276,445L261,443L249,466L248,468L240,466L231,461L205,456L196,456L188,459L173,466L166,468L156,466L141,463L133,464L125,466L118,470L111,476L105,482L101,486L99,481L98,475L97,472L82,468L72,469L69,468L68,466L64,458L62,456L59,459L45,481L50,480L55,478L59,476L64,472L72,487L76,491L84,493L90,493L96,494L98,499L96,509L101,513L104,513L90,530L91,539L84,542L52,543L46,541L17,528L-55,520L-69,511L-77,513L-91,517L-96,523L-101,536L-103,549L-99,555L-89,558L-89,565L-93,575L-98,583L-101,561L-110,546L-191,484L-257,460L-266,459L-271,461L-271,56L-265,50L-239,16L-232,10L-225,7L-217,4L-208,4L-200,0L-192,-8L-160,-60L-189,-60L-191,-58L-199,-52L-217,-48L-231,-38L-239,-33L-255,-28L-271,-27L-271,-60Z", "M1204,53L1212,61L1216,70L1214,77L1204,81L1159,78L1151,75L1145,68L1139,60L1135,53L1140,36L1143,33L1148,31L1196,47L1200,49L1204,53Z", "M45,1344L51,1350L69,1359L69,1365L71,1367L73,1371L74,1373L71,1376L69,1380L69,1385L69,1391L68,1397L65,1397L62,1395L58,1393L46,1393L40,1390L31,1381L28,1378L24,1377L21,1377L18,1380L15,1386L12,1393L9,1392L4,1387L-0,1385L-9,1389L-13,1389L-10,1376L-13,1363L-16,1351L-16,1344L-11,1342L-6,1344L1,1348L7,1348L11,1346L14,1344L19,1340L22,1343L30,1345L35,1348L37,1345L40,1344L45,1344Z", "M432,472L440,484L440,489L437,490L435,493L421,497L415,500L404,510L402,512L401,515L401,528L401,535L399,538L356,550L342,546L292,511L289,507L276,498L272,497L257,498L251,501L244,505L253,488L269,475L302,460L302,462L301,466L300,468L309,467L318,459L331,443L341,437L350,436L409,460L418,459L422,460L427,464L427,470L428,472L431,472Z", "M480,415L480,419L482,421L485,425L488,427L488,431L456,427L456,423L465,419L475,402L480,402L484,406L485,409L483,413L480,415Z", "M-63,1232L-61,1236L-60,1243L-64,1249L-67,1253L-68,1248L-67,1245L-68,1242L-68,1239L-67,1237L-66,1235L-64,1233Z", "M10,1061L11,1063L11,1066L5,1074L-0,1077L-7,1078L-10,1075L-7,1069L-2,1066L2,1065L8,1061Z", "M-147,1204L-139,1200L-131,1194L-123,1191L-117,1196L-118,1201L-125,1212L-126,1225L-129,1234L-129,1238L-132,1241L-136,1244L-139,1244L-141,1242L-144,1241L-182,1241L-183,1240L-182,1237L-179,1234L-175,1233L-177,1224L-174,1222L-169,1222L-164,1221L-147,1204Z"];
+['c1', 'c2', 'c3'].forEach((id, i) => { document.getElementById(id).textContent = SPEC.lines[i] || ''; });
+document.getElementById('big').textContent = SPEC.tag;
+const gsap = window.gsap;
+const tl = gsap.timeline({ paused: true });
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+let seed = 11;
+const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const P = (lon, lat) => [(lon + 2.2) * 387, 330 + (50.95 - lat) * 600];
+
+// ---------------------------------------------- faint stars over the sea, a few sparkles
+const sg = document.getElementById('stars');
+for (let i = 0; i < 110; i++) {
+  const c = el('circle', { cx: (rnd() * 1080).toFixed(1), cy: (rnd() * 1920).toFixed(1), r: (1 + rnd() * 1.8).toFixed(1), fill: rnd() < .6 ? '#6f5fd6' : '#d9d2ff', opacity: (.2 + rnd() * .4).toFixed(2) }, sg);
+  if (i % 4 === 0) tl.to(c, { opacity: .08, duration: .5 + rnd() * .6, yoyo: true, repeat: 5, ease: 'sine.inOut' }, rnd() * .6);
+}
+for (let i = 0; i < 10; i++) {
+  const x = rnd() * 1080, y = rnd() < .5 ? rnd() * 300 : 1450 + rnd() * 470, s = 6 + rnd() * 6;
+  const p = el('path', { d: `M${x},${y - s} Q${x},${y} ${x + s},${y} Q${x},${y} ${x},${y + s} Q${x},${y} ${x - s},${y} Q${x},${y} ${x},${y - s}Z`, fill: '#b9aaff', opacity: .6 }, sg);
+  tl.to(p, { opacity: .15, duration: .7, yoyo: true, repeat: 3, ease: 'sine.inOut' }, rnd());
+}
+
+// ---------------------------------------------- land: flat purple, a lit rim, soft glow (real coastlines, Natural Earth)
+const lg = document.getElementById('land');
+const glowG = el('g', { opacity: .55, filter: 'url(#soft)' }, lg);
+COAST.forEach((d) => el('path', { d, fill: '#5a3fd0' }, glowG));
+COAST.forEach((d) => el('path', { d, fill: '#2b2273', stroke: '#8d7dff', 'stroke-width': 3, 'stroke-linejoin': 'round' }, lg));
+// darker inland blotches for texture, clipped to the land
+const cp = el('clipPath', { id: 'landclip' }, lg); COAST.forEach((d) => el('path', { d }, cp));
+const blot = el('g', { 'clip-path': 'url(#landclip)' }, lg);
+for (let k = 0; k < 16; k++) el('ellipse', { cx: rnd() * 1080, cy: rnd() < .5 ? 150 + rnd() * 240 : 1150 + rnd() * 420, rx: 50 + rnd() * 90, ry: 20 + rnd() * 30, fill: '#231b62', opacity: .8 }, blot);
+el('text', { x: 540, y: 300, 'text-anchor': 'middle', class: 'ctry' }, lg).textContent = 'ENGLAND';
+el('text', { x: 560, y: 1490, 'text-anchor': 'middle', class: 'ctry' }, lg).textContent = 'FRANCE';
+const chan = el('text', { x: 860, y: 760, 'text-anchor': 'middle', class: 'ctry', style: 'font-size:24px;letter-spacing:.2em;font-style:italic' }, lg); chan.textContent = 'ENGLISH CHANNEL';
+tl.fromTo('#land', { opacity: 0 }, { opacity: 1, duration: .35, ease: 'power1.out' }, 0);
+
+// ---------------------------------------------- the five beaches (approximate centres) and the routes from Area Z
+const BEACH = [
+  ['Utah', -1.18, 49.42, '#2f8cff', 0],
+  ['Omaha', -0.88, 49.37, '#2fc6c9', 1],
+  ['Gold', -0.58, 49.345, '#ff9a3b', 0],
+  ['Juno', -0.41, 49.335, '#ff3d6e', 1],
+  ['Sword', -0.27, 49.295, '#3cf2a0', 0],
+];
+const Z = P(-1.05, 50.5);                        // Area Z, south-east of the Isle of Wight, where the fleet gathered
+const zDot = el('circle', { cx: Z[0], cy: Z[1], r: 0, fill: '#d9d2ff' }, document.getElementById('routes'));
+tl.to(zDot, { attr: { r: 11 }, duration: .3, ease: 'back.out(3)' }, .35);
+const tZ = document.getElementById('tZ');
+gsap.set(tZ, { x: Z[0] + 22, y: Z[1] - tZ.offsetHeight / 2 });
+tl.set(tZ, { visibility: 'visible' }, .45); tl.fromTo(tZ, { scale: 0 }, { scale: 1, duration: .25, ease: 'back.out(2.2)' }, .45);
+
+const rg = document.getElementById('routes'), shg = document.getElementById('ships'), bg = document.getElementById('beaches');
+const T0 = .7, STEP = .3, DRAW = .6;
+BEACH.forEach(([name, lon, lat, col, row], i) => {
+  const B = P(lon, lat), t = T0 + i * STEP;
+  const mx = (Z[0] + B[0]) / 2 + (B[0] - Z[0]) * .15, my = (Z[1] + B[1]) / 2;
+  const d = `M${Z[0]},${Z[1] + 14} Q${mx},${my} ${B[0]},${B[1] - 14}`;
+  el('path', { d, fill: 'none', stroke: col, 'stroke-width': 12, opacity: .25, filter: 'url(#glow)' }, rg);
+  const path = el('path', { d, fill: 'none', stroke: col, 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-dasharray': '2 14' }, rg);
+  const len = path.getTotalLength();
+  // reveal by a mask line that grows along the same curve
+  const mid = 'm' + i, mk = el('mask', { id: mid, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 1080, height: 1920 }, rg);
+  const ml = el('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': 24, 'stroke-dasharray': `${len} ${len}`, 'stroke-dashoffset': len }, mk);
+  path.setAttribute('mask', `url(#${mid})`);
+  tl.to(ml, { attr: { 'stroke-dashoffset': 0 }, duration: DRAW, ease: 'power1.inOut' }, t);
+  // a small flat landing craft rides the front of the line
+  const ship = el('g', { opacity: 0 }, shg);
+  el('path', { d: 'M-9,-14 L9,-14 L11,12 L0,18 L-11,12 Z', fill: '#e9e4ff' }, ship);
+  el('rect', { x: -6, y: -8, width: 12, height: 12, rx: 2, fill: col }, ship);
+  const st = { p: 0 };
+  const f = () => { const q = Math.min(1, st.p), pt = path.getPointAtLength(q * len), pt2 = path.getPointAtLength(Math.min(len, q * len + 2)); const a = Math.atan2(pt2.y - pt.y, pt2.x - pt.x) * 180 / Math.PI - 90; ship.setAttribute('transform', `translate(${pt.x} ${pt.y}) rotate(${a})`); };
+  f(); tl.set(ship, { opacity: 1 }, t); tl.to(st, { p: 1, duration: DRAW, ease: 'power1.inOut', onUpdate: f }, t); tl.to(ship, { opacity: 0, duration: .15 }, t + DRAW);
+  // the beach: a glowing dot that pops when the line arrives, and its pill below the coast with a leader
+  const dot = el('g', {}, bg);
+  el('circle', { cx: B[0], cy: B[1], r: 22, fill: col, opacity: .5, filter: 'url(#glow)' }, dot);
+  el('circle', { cx: B[0], cy: B[1], r: 12, fill: col, stroke: '#fff', 'stroke-width': 4 }, dot);
+  const sd = { p: 0 }, g = () => dot.setAttribute('transform', `translate(${B[0]} ${B[1]}) scale(${Math.max(1e-3, sd.p)}) translate(${-B[0]} ${-B[1]})`);
+  g(); tl.to(sd, { p: 1, duration: .3, ease: 'back.out(3)', onUpdate: g }, t + DRAW - .05);
+  const ty = 1330 + row * 72;
+  const lead = el('line', { x1: B[0], y1: B[1] + 14, x2: B[0], y2: B[1] + 14, stroke: col, 'stroke-width': 3, opacity: .9 }, bg);
+  tl.to(lead, { attr: { y2: ty - 22 }, duration: .15 }, t + DRAW);
+  const tg = document.createElement('div'); tg.className = 'tag'; tg.textContent = name; tg.style.background = col;
+  if (['#3cf2a0', '#2fc6c9', '#ff9a3b'].includes(col)) tg.style.color = '#1a1240';
+  document.getElementById('root').appendChild(tg);
+  gsap.set(tg, { x: B[0] - tg.offsetWidth / 2, y: ty - tg.offsetHeight / 2 });
+  tl.set(tg, { visibility: 'visible' }, t + DRAW + .08); tl.fromTo(tg, { scale: 0 }, { scale: 1, duration: .22, ease: 'back.out(2.2)' }, t + DRAW + .08);
+});
+// payoff: all five beaches pulse, the scene bumps, the big tag lands
+const TP = T0 + 4 * STEP + DRAW + .2;     // 2.7
+bg.querySelectorAll('g').forEach((d, i) => tl.to(d.firstChild, { attr: { r: 40 }, opacity: 0, duration: .5, ease: 'power2.out' }, TP + i * .03));
+tl.fromTo('#scene', { scale: 1, svgOrigin: '540 900' }, { scale: 1.03, svgOrigin: '540 900', duration: .12, ease: 'power2.out', immediateRender: false }, TP);
+tl.to('#scene', { scale: 1, svgOrigin: '540 900', duration: .45, ease: 'back.out(2)' }, TP + .12);
+const big = document.getElementById('big');
+gsap.set(big, { x: 540 - big.offsetWidth / 2, y: 150 });
+tl.set(big, { visibility: 'visible' }, TP + .03);
+tl.fromTo(big, { scale: 0, rotation: -8 }, { scale: 1, rotation: -3, duration: .32, ease: 'back.out(2.6)' }, TP + .03);
+tl.fromTo('#land', { y: 8 }, { y: -8, duration: 4, ease: 'none', immediateRender: true }, 0);
+// captions
+tl.set('#c1', { visibility: 'visible' }, .15); tl.set('#c1', { visibility: 'hidden' }, 1.3);
+tl.set('#c2', { visibility: 'visible' }, 1.3); tl.set('#c2', { visibility: 'hidden' }, TP);
+tl.set('#c3', { visibility: 'visible' }, TP);
+tl.set({}, {}, 4.0);
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+})();
+</script>
+</div>
+</body></html>
